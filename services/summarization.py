@@ -7,7 +7,8 @@ import re
 
 # Groq uses OpenAI-compatible API
 client = OpenAI(
-    api_key=Config.GROQ_API_KEY,
+    # A placeholder lets the app start without a key; AI calls then return a clear auth error
+    api_key=Config.GROQ_API_KEY or 'missing-groq-api-key',
     base_url="https://api.groq.com/openai/v1"
 )
 

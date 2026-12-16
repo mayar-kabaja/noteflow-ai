@@ -125,8 +125,11 @@ def upload():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], filename)
         file.save(filepath)
 
-        transcript = transcribe_audio(filepath)
-        summary = generate_summary(transcript)
+        try:
+            transcript = transcribe_audio(filepath)
+            summary = generate_summary(transcript)
+        finally:
+            cleanup_file(filepath)
 
         meeting = Meeting(
             title=file.filename,
@@ -232,9 +235,12 @@ def upload_book():
         # Get file extension
         file_type = file.filename.rsplit('.', 1)[1].lower()
 
-        full_text = extract_text_from_book(filepath, file_type)
-        book_title = get_book_title_from_text(full_text, file.filename)
-        summary = summarize_book(full_text)
+        try:
+            full_text = extract_text_from_book(filepath, file_type)
+            book_title = get_book_title_from_text(full_text, file.filename)
+            summary = summarize_book(full_text)
+        finally:
+            cleanup_file(filepath)
 
         book = Book(
             title=book_title,
@@ -326,9 +332,8 @@ def process_video():
                 # Cleanup: Delete extracted audio file to save space
                 if audio_filepath:
                     cleanup_file(audio_filepath)
-                # Optionally delete original video file to save space
-                # Uncomment the line below if you don't need to keep video files
-                # cleanup_file(video_filepath)
+                # Delete the original video file too; it is not used after processing
+                cleanup_file(video_filepath)
 
         else:
             # YouTube URL processing (disabled in production; use video file upload there)
