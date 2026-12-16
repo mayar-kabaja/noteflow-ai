@@ -12,8 +12,7 @@ import os
 import tempfile
 import glob
 import base64
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
+import requests
 
 def extract_video_id(url):
     """Extract YouTube video ID from various URL formats"""
@@ -45,53 +44,38 @@ def get_transcript_via_youtube_api(video_id):
     if not api_key:
         return None  # Fall back to transcript API
 
+    api = 'https://www.googleapis.com/youtube/v3/captions'
     try:
-        # Build YouTube API client
-        youtube = build('youtube', 'v3', developerKey=api_key)
-
         # Get caption tracks for the video
-        captions_response = youtube.captions().list(
-            part='snippet',
-            videoId=video_id
-        ).execute()
-
-        if not captions_response.get('items'):
+        r = requests.get(api, params={'part': 'snippet', 'videoId': video_id, 'key': api_key}, timeout=15)
+        if r.status_code != 200:
+            if r.status_code == 403:
+                print(f"YouTube API quota exceeded or permissions issue: {r.text[:200]}")
+            return None
+        items = r.json().get('items', [])
+        if not items:
             return None
 
         # Find English caption or first available
         caption_id = None
-        for item in captions_response['items']:
-            lang = item['snippet']['language']
-            if lang in ['en', 'en-US', 'en-GB']:
+        for item in items:
+            if item['snippet']['language'] in ['en', 'en-US', 'en-GB']:
                 caption_id = item['id']
                 break
-
-        if not caption_id and captions_response['items']:
-            caption_id = captions_response['items'][0]['id']
-
         if not caption_id:
-            return None
+            caption_id = items[0]['id']
 
-        # Download the caption
-        caption_response = youtube.captions().download(
-            id=caption_id,
-            tfmt='srt'  # SubRip format
-        ).execute()
+        # Download the caption (YouTube usually requires OAuth here, so this often returns None)
+        r = requests.get(f"{api}/{caption_id}", params={'tfmt': 'srt', 'key': api_key}, timeout=30)
+        if r.status_code != 200:
+            return None
 
         # Parse SRT format and extract text
         import re
-        # Remove timing and numbering from SRT
-        text = re.sub(r'\d+\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\n', '', caption_response)
+        text = re.sub(r'\d+\n\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}\n', '', r.text)
         text = re.sub(r'^\d+$', '', text, flags=re.MULTILINE)
-        text = ' '.join(text.split())
+        return ' '.join(text.split())
 
-        return text
-
-    except HttpError as e:
-        # API quota exceeded or other API error
-        if e.resp.status == 403:
-            print(f"YouTube API quota exceeded or permissions issue: {e}")
-        return None
     except Exception as e:
         print(f"YouTube Data API error: {e}")
         return None

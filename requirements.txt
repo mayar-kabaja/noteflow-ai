@@ -19,4 +19,3 @@ moviepy==1.0.3
 psycopg2-binary==2.9.10
 authlib==1.6.6
 requests==2.31.0
-google-api-python-client

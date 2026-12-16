@@ -13,8 +13,11 @@ class Config:
     # Flask settings
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'dev-secret-key-change-in-production'
 
+    # Vercel only allows writing to /tmp
+    ON_VERCEL = bool(os.environ.get('VERCEL'))
+
     # File upload settings
-    UPLOAD_FOLDER = 'static/uploads'
+    UPLOAD_FOLDER = '/tmp/uploads' if ON_VERCEL else 'static/uploads'
     MAX_CONTENT_LENGTH = 500 * 1024 * 1024  # 500MB max file size (for video files)
     ALLOWED_EXTENSIONS = {'mp3', 'wav', 'm4a', 'ogg', 'flac', 'webm', 'opus'}
     ALLOWED_BOOK_EXTENSIONS = {'pdf', 'epub', 'txt', 'docx', 'doc'}
@@ -44,7 +47,8 @@ class Config:
     if database_url and database_url.startswith('postgres://'):
         database_url = database_url.replace('postgres://', 'postgresql://', 1)
 
-    SQLALCHEMY_DATABASE_URI = database_url or 'sqlite:///noteflow.db'
+    # Without DATABASE_URL, Vercel uses a temporary SQLite file in /tmp (data does not last)
+    SQLALCHEMY_DATABASE_URI = database_url or ('sqlite:////tmp/noteflow.db' if ON_VERCEL else 'sqlite:///noteflow.db')
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ENGINE_OPTIONS = {
         'pool_pre_ping': True,  # Verify connections before using
